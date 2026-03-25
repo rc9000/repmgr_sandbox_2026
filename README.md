@@ -1,0 +1,192 @@
+# repmgr PostgreSQL 18 sandbox
+
+This repo now contains a Debian-based `docker compose` sandbox for automatic PostgreSQL failover with `repmgrd`.
+
+## Topology
+
+The compose stack starts four containers:
+
+- `pg-0`: primary at boot
+- `pg-1`: physical standby cloned from `pg-0`
+- `pg-w`: witness node for `repmgrd`
+- `client`: Debian toolbox with `psql`, Python, Perl, and PHP PostgreSQL clients
+
+The primary loads the Dell Store sample database from `old/repmgr-sandbox-2020/pg-0/docker-entrypoint-initdb.d/dellstore2-normal-1.0.sql`.
+
+## Bring it up
+
+```bash
+docker-compose up --build -d
+docker-compose ps
+docker-compose logs -f pg-0 pg-1 pg-w
+```
+
+Check cluster state:
+
+```bash
+docker-compose exec -u postgres pg-0 repmgr -f /etc/repmgr/repmgr.conf cluster show
+docker-compose exec -u postgres pg-0 repmgr -f /etc/repmgr/repmgr.conf service status
+```
+
+Check the sample database:
+
+```bash
+docker-compose exec pg-0 psql -U postgres -d dellstore -c "select count(*) from products;"
+docker-compose exec pg-1 psql -U postgres -d dellstore -c "select pg_is_in_recovery();"
+```
+
+## Automatic failover demo
+
+Stop the primary container:
+
+```bash
+docker-compose stop pg-0
+docker-compose logs -f pg-1 pg-w
+```
+
+Within a few seconds, `repmgrd` should promote `pg-1`. Verify:
+
+```bash
+docker-compose exec -u postgres pg-1 repmgr -f /etc/repmgr/repmgr.conf cluster show
+docker-compose exec pg-1 psql -U postgres -d postgres -c "select pg_is_in_recovery();"
+```
+
+`pg_is_in_recovery()` should be `f` on `pg-1` after promotion.
+
+## Bringing the old primary back
+
+Start `pg-0` again:
+
+```bash
+docker-compose start pg-0
+docker-compose logs -f pg-0
+```
+
+The container startup script checks whether another primary is already active. If so, it runs `repmgr node rejoin --force-rewind` before PostgreSQL starts, so `pg-0` rejoins as a standby instead of coming back writable.
+
+Verify the healed cluster:
+
+```bash
+docker-compose exec -u postgres pg-1 repmgr -f /etc/repmgr/repmgr.conf cluster show
+docker-compose exec pg-0 psql -U postgres -d postgres -c "select pg_is_in_recovery();"
+```
+
+## Client container
+
+Shell into the client:
+
+```bash
+docker-compose exec client bash
+```
+
+Available tools:
+
+- `psql`
+- `python3` with `psycopg2`
+- `perl` with `DBD::Pg`
+- `php` with `pgsql`
+
+The old example programs are mounted at `/all_shared`.
+
+## Multi-host client connections
+
+Use a host list and `target_session_attrs=read-write` so the driver connects to whichever node is currently primary.
+
+Current service hostnames on the Docker network:
+
+- `pg-0`
+- `pg-1`
+
+The witness `pg-w` is not an application target.
+
+### Python
+
+Inside the `client` container, `psycopg2` can use a libpq-style DSN:
+
+```python
+import psycopg2
+
+conn = psycopg2.connect(
+    "host=pg-0,pg-1 "
+    "port=5432 "
+    "dbname=dellstore "
+    "user=postgres "
+    "password=postgrespass "
+    "target_session_attrs=read-write"
+)
+
+with conn, conn.cursor() as cur:
+    cur.execute("select inet_server_addr(), pg_is_in_recovery()")
+    print(cur.fetchone())
+```
+
+You can also use keyword arguments:
+
+```python
+import psycopg2
+
+conn = psycopg2.connect(
+    host="pg-0,pg-1",
+    port=5432,
+    dbname="dellstore",
+    user="postgres",
+    password="postgrespass",
+    target_session_attrs="read-write",
+)
+```
+
+### Java JDBC
+
+With `postgresql.jar`, use a JDBC URL with both database hosts and `targetSessionAttrs=read-write`:
+
+```java
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.Statement;
+
+public class Demo {
+    public static void main(String[] args) throws Exception {
+        String url =
+            "jdbc:postgresql://pg-0:5432,pg-1:5432/dellstore" +
+            "?targetSessionAttrs=read-write" +
+            "&user=postgres" +
+            "&password=postgrespass";
+
+        try (Connection conn = DriverManager.getConnection(url);
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(
+                 "select inet_server_addr(), pg_is_in_recovery()")) {
+            while (rs.next()) {
+                System.out.println(rs.getString(1) + " " + rs.getBoolean(2));
+            }
+        }
+    }
+}
+```
+
+If you prefer `Properties`:
+
+```java
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.util.Properties;
+
+Properties props = new Properties();
+props.setProperty("user", "postgres");
+props.setProperty("password", "postgrespass");
+props.setProperty("targetSessionAttrs", "read-write");
+
+Connection conn = DriverManager.getConnection(
+    "jdbc:postgresql://pg-0:5432,pg-1:5432/dellstore",
+    props
+);
+```
+
+## Reset
+
+To remove containers and all PostgreSQL data volumes:
+
+```bash
+docker-compose down -v
+```

@@ -1,0 +1,63 @@
+
+version: '3.7'
+
+
+networks:
+  repmgrnet:
+    driver: bridge
+
+services:
+    pg-0:
+        image: bitnami/postgresql-repmgr:12.2.0-debian-10-r74
+        hostname: pg-0
+        ports:
+            - target: 5432
+              published: 14432
+        environment:
+            - POSTGRESQL_USERNAME=postgres
+            - POSTGRESQL_PASSWORD=pw
+            - REPMGR_USERNAME=repmgr
+            - REPMGR_PASSWORD=pw
+            - REPMGR_PRIMARY_HOST=pg-0
+            - REPMGR_NODE_NETWORK_NAME=pg-0
+            - REPMGR_NODE_NAME=pg-0
+            - REPMGR_PARTNER_NODES=pg-0,pg1
+        networks:
+            - repmgrnet
+        volumes:
+            #- ./pg-0/postgresql:/bitnami/postgresql
+            - ./pg-0/docker-entrypoint-initdb.d:/docker-entrypoint-initdb.d
+            - ./all_shared:/all_shared
+        #command: tail -f /dev/null
+    
+    pg-1:
+        image: bitnami/postgresql-repmgr:12.2.0-debian-10-r74
+        hostname: pg-1
+        ports:
+            - target: 5432
+              published: 14433
+        environment:
+            - POSTGRESQL_USERNAME=postgres
+            - POSTGRESQL_PASSWORD=pw
+            - REPMGR_USERNAME=repmgr
+            - REPMGR_PASSWORD=pw
+            - REPMGR_PRIMARY_HOST=pg-0
+            - REPMGR_NODE_NETWORK_NAME=pg-1
+            - REPMGR_NODE_NAME=pg-1
+            - REPMGR_PARTNER_NODES=pg-0
+        networks:
+            - repmgrnet
+        volumes: 
+            #- ./pg-1/postgresql:/bitnami/postgresql
+            - ./all_shared:/all_shared
+
+    client:
+        user: root
+        image: ubuntu:bionic
+        hostname: client
+        command: bash -c "while true ; do uptime ; sleep 600 ; done"
+        networks:
+            - repmgrnet
+        volumes:
+            - ./all_shared:/all_shared
+
