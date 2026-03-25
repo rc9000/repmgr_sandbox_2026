@@ -1,6 +1,6 @@
 <?php
 
-$conn_string = "host=pg-1,pg-0 port=5432 dbname=dellstore user=postgres password=pw";
+$conn_string = "host=pg-0,pg-1 port=5432 dbname=dellstore user=postgres password=postgrespass target_session_attrs=read-write";
 $conn = pg_connect($conn_string);
 $result = pg_query($conn, 
     "
@@ -13,6 +13,4 @@ $result = pg_query($conn,
 while ($row = pg_fetch_assoc($result)) {
     print_r($row);
 }
-
-
 ?>

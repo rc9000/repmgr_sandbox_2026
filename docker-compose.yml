@@ -21,7 +21,7 @@ services:
       - "15432:5432"
     volumes:
       - pg0-data:/var/lib/postgresql/data
-      - ./old/repmgr-sandbox-2020/pg-0/docker-entrypoint-initdb.d/dellstore2-normal-1.0.sql:/seed/dellstore2-normal-1.0.sql:ro
+      - ./seed/dellstore2-normal-1.0.sql:/seed/dellstore2-normal-1.0.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U repmgr -d repmgr"]
       interval: 5s
@@ -112,7 +112,7 @@ services:
         condition: service_healthy
     command: ["sleep", "infinity"]
     volumes:
-      - ./old/repmgr-sandbox-2020/all_shared:/all_shared:ro
+      - ./examples:/examples:ro
       - ./README.md:/workspace/README.md:ro
     networks:
       - repmgrnet

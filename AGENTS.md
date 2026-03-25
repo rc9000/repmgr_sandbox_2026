@@ -13,5 +13,4 @@ Your task is to build a repmgr Postgres automatic failover sandbox in dockr-comp
 # Help
 
  * repmgr.html is the full documentation
- * old/repmgr-sandbox-2020 some info from an old similar project, but which didn't have autofailover. Iterate on that
- * use the dellstore2-normal-1.0.sql file from old as test database 
+ * use the local `seed/dellstore2-normal-1.0.sql` file as test database

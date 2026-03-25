@@ -11,7 +11,7 @@ The compose stack starts four containers:
 - `pg-w`: witness node for `repmgrd`
 - `client`: Debian toolbox with `psql`, Python, Perl, and PHP PostgreSQL clients
 
-The primary loads the Dell Store sample database from `old/repmgr-sandbox-2020/pg-0/docker-entrypoint-initdb.d/dellstore2-normal-1.0.sql`.
+The primary loads the Dell Store sample database from `seed/dellstore2-normal-1.0.sql`.
 
 ## Bring it up
 
@@ -86,7 +86,11 @@ Available tools:
 - `perl` with `DBD::Pg`
 - `php` with `pgsql`
 
-The old example programs are mounted at `/all_shared`.
+Example client programs are mounted at `/examples`.
+
+- `/examples/python_example.py`
+- `/examples/perl_example.pl`
+- `/examples/php_example.php`
 
 ## Multi-host client connections
 
