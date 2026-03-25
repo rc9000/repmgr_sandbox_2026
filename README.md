@@ -53,6 +53,12 @@ docker-compose exec pg-1 psql -U postgres -d postgres -c "select pg_is_in_recove
 
 `pg_is_in_recovery()` should be `f` on `pg-1` after promotion.
 
+## Manual switchover note
+
+This sandbox does not install or configure SSH between the database containers.
+
+Automatic failover with `repmgrd` works without SSH in this setup, but `repmgr standby switchover` does not. If you try a manual switchover command, `repmgr` will fail when it attempts to connect to the current primary over SSH to perform the remote control steps.
+
 ## Bringing the old primary back
 
 Start `pg-0` again:
