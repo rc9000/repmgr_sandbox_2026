@@ -71,6 +71,23 @@ docker-compose exec -u postgres pg-1 repmgr -f /etc/repmgr/repmgr.conf cluster s
 docker-compose exec pg-0 psql -U postgres -d postgres -c "select pg_is_in_recovery();"
 ```
 
+### If the old primary was killed with `kill -9`
+
+In that case `pg_rewind` can be blocked by a stale `postmaster.pid` left in `pg-0`'s data directory. If `pg-0` exits with an error mentioning `lock file "postmaster.pid" already exists`, remove the stale PID file and start it again:
+
+```bash
+docker-compose run --rm --no-deps --entrypoint bash pg-0 -lc 'rm -f /var/lib/postgresql/data/postmaster.pid'
+docker-compose up -d pg-0
+docker-compose logs -f pg-0
+```
+
+Then verify it rejoined as a standby:
+
+```bash
+docker-compose exec -u postgres pg-1 repmgr -f /etc/repmgr/repmgr.conf cluster show
+docker-compose exec pg-0 psql -U postgres -d postgres -c "select pg_is_in_recovery();"
+```
+
 ## Client container
 
 Shell into the client:
