@@ -28,6 +28,16 @@ docker-compose exec -u postgres pg-0 repmgr -f /etc/repmgr/repmgr.conf cluster s
 docker-compose exec -u postgres pg-0 repmgr -f /etc/repmgr/repmgr.conf service status
 ```
 
+Example `cluster show` output after a fresh start:
+
+```text
+ ID | Name | Role    | Status    | Upstream | Location | Priority | Timeline | Connection string
+----+------+---------+-----------+----------+----------+----------+----------+---------------------------------------------------------------------------
+ 1  | pg-0 | primary | * running |          | lab      | 100      | 1        | host=pg-0 user=repmgr dbname=repmgr password=repmgrpass connect_timeout=2
+ 2  | pg-1 | standby |   running | pg-0     | lab      | 100      | 1        | host=pg-1 user=repmgr dbname=repmgr password=repmgrpass connect_timeout=2
+ 3  | pg-w | witness | * running | pg-0     | lab      | 0        | n/a      | host=pg-w user=repmgr dbname=repmgr password=repmgrpass connect_timeout=2
+```
+
 Check the sample database:
 
 ```bash
@@ -49,6 +59,16 @@ Within a few seconds, `repmgrd` should promote `pg-1`. Verify:
 ```bash
 docker-compose exec -u postgres pg-1 repmgr -f /etc/repmgr/repmgr.conf cluster show
 docker-compose exec pg-1 psql -U postgres -d postgres -c "select pg_is_in_recovery();"
+```
+
+Example `cluster show` output after `pg-0` fails and `pg-1` is promoted:
+
+```text
+ ID | Name | Role    | Status    | Upstream | Location | Priority | Timeline | Connection string
+----+------+---------+-----------+----------+----------+----------+----------+---------------------------------------------------------------------------
+ 1  | pg-0 | primary | - failed  | ?        | lab      | 100      |          | host=pg-0 user=repmgr dbname=repmgr password=repmgrpass connect_timeout=2
+ 2  | pg-1 | primary | * running |          | lab      | 100      | 2        | host=pg-1 user=repmgr dbname=repmgr password=repmgrpass connect_timeout=2
+ 3  | pg-w | witness | * running | pg-1     | lab      | 0        | n/a      | host=pg-w user=repmgr dbname=repmgr password=repmgrpass connect_timeout=2
 ```
 
 `pg_is_in_recovery()` should be `f` on `pg-1` after promotion.
